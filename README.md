@@ -6,11 +6,13 @@ Offline tools for desktop character creation, motion and replay analysis. Each d
 
 | 目录 | 功能 | 在组件目录复跑 |
 | --- | --- | --- |
-| pet-rules | 默认停用的声明式桌面事件扩展及生命周期 | `python -B verify_pet_kernel.py` |
+| pet-rules | 默认停用的动作规则、依赖预检和单版本回退 | `python -B verify_pet_kernel.py && python -B -m unittest` |
 | triptych | 为三联图建议边界，显式标记并校验后导出 PNG | `python -B -m unittest -v` |
 | joint-motion | 计算关节角度和画布局部位移 | `python -B -m unittest -v` |
 | replay-link | 以复合执行标识和合法时间窗关联记录，遇歧义拒绝 | `python -B -m unittest -v` |
 | paired-evidence | 根据两臂前态证据和干预设计标记比较范围 | `node --test paired_evidence.test.mjs` |
+| rgba-edits | 透明图拆层与同像素绑定复用 | `python -B -m unittest -v` |
+| match-accounting | 终局分母、配对、净损失和预算核验 | `node --test accounting.test.mjs` |
 
 ## 三联图
 
@@ -65,7 +67,23 @@ assert link(event, [event, dict(event, loss=1)]) == (None, "ambiguous")
 
 ```sh
 python -B -X utf8 pet-rules/verify_pet_kernel.py
+python -B -X utf8 -m unittest discover -s pet-rules
 python -B -X utf8 -m unittest discover -s replay-link -v
 ```
 
 这里只包含规则处理、记录核对和合成样例。界面渲染、游戏模拟和真实对局数据均由使用方自行提供。
+
+## RGBA 编辑
+
+在 `rgba-edits` 使用 Python 3.10+ 和 Pillow，执行 `python -B -m unittest -v`。输入一张图和自选像素坐标集合，`split_rgba` 返回原尺寸主体、裁剪后的配件、配件原点。以返回原点放回配件时，可见颜色与透明度可重构。空选择或任一层无可见像素会拒绝。调用者可用原点计算画布锚点。
+
+`choose_binding_source(current, reviewed)` 比较 PNG 解码后的尺寸与 RGBA。相同时返回旧字节，可维持按源图字节记录的绑定。真正发生像素更改时返回新图，由宿主使旧绑定失效。调用前应完成图片解码验证。
+
+## 对局与配对记账
+
+在 `match-accounting` 用 Node.js 20+ 执行 `node --test accounting.test.mjs`。所有测试使用合成数据。
+
+- `countFullRecords` 在单个实验批次、单策略内按种子去重。实验调用者负责明确标记计划截尾。胜率分母取 `counts.win + counts.loss`。冲突记录会拒绝。
+- `pairTerminals` 在同一个已选批次的两臂间按种子连接，标记两边胜负组合。计划截尾和任一臂没有观察记录的种子不构成配对。未知终局单列。该输出用于比较终局，不能单独估计因果效应。
+- `roundLoss` 区分上轮结算至战前的净变化与战斗期间净损失，缺项返回空值。`summarize` 用连续已对齐的观测区分止损与回血。将缺测或截尾轮用 `null` 字段显式占位。
+- `summarizeStats` 保留原生停止原因、候选完成范围和是否达到上限。调用者可用 `assertEntry` 和 `assertRehearsalInput` 对比两臂记录的同一前态及有序输入。

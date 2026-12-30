@@ -198,7 +198,7 @@ def _graph(mods, active):
     def check(mid):
         if mid in seen:
             return
-        _check(mid not in visiting, "无法启用循环依赖")
+        _check(mid not in visiting, "模块存在循环依赖")
         visiting.add(mid)
         for dep in mods[mid]["requires"]:
             _check(dep in mods, "请先安装依赖模块 " + dep)
@@ -212,14 +212,18 @@ def _graph(mods, active):
 
 class Kernel:
     """Single GUI-thread registry. Only the trusted host registers Python handlers."""
-    def __init__(self, path=None):
+    def __init__(self, path=None, *, legacy_path=None, protected_exports=()):
         self.path = _local(path) if path is not None else None
+        self.legacy_path = _local(legacy_path) if legacy_path is not None else None
+        self._export_config_paths = tuple(Path(p).absolute() for p in
+            (self.path,self.legacy_path,*protected_exports) if p is not None)
         self._mods, self._handlers, self._defaults = {}, {}, {}
         self._active, self._errors = set(), {}
         self._missing, self._blocked = {}, {}
         self._listeners = []
         self._notifying = False
         self._snapshot = None
+        self._previous = {}
         self._loaded = path is None
 
     def subscribe(self, callback):
@@ -297,10 +301,12 @@ class Kernel:
         if self.path is None:
             return
         raw = _read(self.path, CONFIG_BYTES)
+        initial = _read(self.legacy_path, CONFIG_BYTES) if raw is None and self.legacy_path else raw
         mods = {k: self._mods[k] for k in self._handlers}
         active = {k for k in mods if self._defaults[k]}
-        if raw is not None:
-            config = _decode(raw, CONFIG_BYTES)
+        previous = {}
+        if initial is not None:
+            config = _decode(initial, CONFIG_BYTES)
             _fields(config, ("schema", "builtins", "extensions"))
             _check(type(config["schema"]) is int and config["schema"] == SCHEMA, "模块配置版本无效")
             builtins, extensions = config["builtins"], config["extensions"]
@@ -310,25 +316,37 @@ class Kernel:
                 _check(_id(mid) in mods and type(flag) is bool, "未知内置模块或状态无效")
                 active.add(mid) if flag else active.discard(mid)
             for row in extensions:
-                _fields(row, ("manifest", "enabled"))
+                _fields(row, ("manifest", "enabled"), ("previous",))
                 d = validate(row["manifest"])
                 mid = d["id"]
                 _check(mid not in mods and type(row["enabled"]) is bool, "模块重复或状态无效")
                 mods[mid] = d
+                if "previous" in row:
+                    older = validate(row["previous"])
+                    _check(older["id"] == mid and older != d, "备用版本与模块不匹配")
+                    previous[mid] = older
                 if row["enabled"]:
                     active.add(mid)
         _graph(mods, active)
         self._mods, self._active, self._snapshot = mods, active, raw
+        self._previous = previous
         self._loaded = True
         self._errors.clear()
         self._notify()
 
-    def _commit(self, mods, active, changed=None):
+    def _commit(self, mods, active, changed=None, previous=None):
         _graph(mods, active)
+        previous = self._previous if previous is None else previous
         if self.path is not None:
+            extensions = []
+            for key, manifest in mods.items():
+                if key not in self._handlers:
+                    row = dict(manifest=manifest, enabled=key in active)
+                    if key in previous:
+                        row["previous"] = previous[key]
+                    extensions.append(row)
             payload = _encode(dict(schema=SCHEMA, builtins={k:k in active for k in self._handlers},
-                           extensions=[dict(manifest=d, enabled=k in active)
-                                       for k,d in mods.items() if k not in self._handlers]))
+                                   extensions=extensions))
             _check(len(payload) <= CONFIG_BYTES, "模块配置超出容量")
             try:
                 with _lock(self.path):
@@ -339,7 +357,7 @@ class Kernel:
             except OSError:
                 raise KernelError("配置正在使用或无法写入") from None
             self._snapshot, self._loaded = payload, True
-        self._mods, self._active = mods, active
+        self._mods, self._active, self._previous = mods, active, previous
         if changed is not None:
             self._errors.pop(changed, None)
         self._notify()
@@ -373,19 +391,63 @@ class Kernel:
             _graph(mods, active)
             blocked = self._unavailable(mods)
             _check(mid not in blocked, blocked.get(mid, "模块暂不可用"))
-        self._commit(mods, active, mid)
+        previous = self._previous.copy()
+        if mid in self._mods and self._mods[mid] != d:
+            previous[mid] = self._mods[mid]
+        self._commit(mods, active, mid, previous)
         return mid
+
+    def previous(self, id):
+        self.get(id)
+        return deepcopy(self._previous.get(id))
+
+    def check_install_dependencies(self, obj):
+        """Validate the candidate dependency graph without changing the registry."""
+        candidate = validate(obj)
+        key = candidate["id"]
+        modules = dict(self._mods)
+        modules[key] = candidate
+        _graph(modules, self._active - {key})
+
+    def install_reviewed(self, obj, expected):
+        """Apply an explicitly confirmed declaration against its reviewed version."""
+        d = validate(obj)
+        mid = d["id"]
+        _check(mid not in self._handlers, "不能覆盖内置模块")
+        _check(self._mods.get(mid) == expected, "已安装版本变化，请重新验证")
+        if d == expected:
+            return mid
+        _check(mid not in self._active, "请先停用当前扩展，再替换或恢复")
+        return self.install(d, replace=expected is not None)
+
+    def restore_previous(self, id, current, previous):
+        _check(previous is not None and self.previous(id) == previous, "备用版本变化，请重新预览")
+        return self.install_reviewed(previous, current)
 
     def import_file(self, path, replace=False, enabled=False):
         return self.install(read_manifest(path), replace=replace, enabled=enabled)
+
+    def _checked_export_path(self, target):
+        message = "不能覆盖工作台配置，请另存为独立的扩展 JSON 文件"
+        try:
+            destination = target.resolve()
+            for profile in self._export_config_paths:
+                _check(destination != profile.resolve(),message)
+                try:
+                    same = destination.samefile(profile)
+                except FileNotFoundError:
+                    continue
+                _check(not same,message)
+        except (OSError,RuntimeError):
+            raise KernelError("无法确认导出位置，请选择其他本机位置") from None
+        return destination
 
     def export_file(self, id, path):
         d = self.get(id)
         _check(id not in self._handlers, "内置模块不支持导出代码")
         p = _local(path)
         _check(p.suffix.lower() == ".json", "请导出为 JSON 文件")
-        _check(self.path is None or self.path.resolve() != p.resolve(), "不能覆盖模块配置")
-        _write(p, _encode(d))
+        _write(self._checked_export_path(p),_encode(d))
 
     def enable(self, id):
         self.get(id)
@@ -401,7 +463,9 @@ class Kernel:
         _check(id not in self._handlers, "内置模块只能停用")
         mods = self._mods.copy()
         del mods[id]
-        self._commit(mods, self._active - {id}, id)
+        previous = self._previous.copy()
+        previous.pop(id, None)
+        self._commit(mods, self._active - {id}, id, previous)
 
     def invoke(self, id, *args, fallback=None, **kwargs):
         handler = self._handlers.get(id)
