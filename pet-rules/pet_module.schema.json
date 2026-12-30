@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Desktop pet module v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "version",
+    "rules"
+  ],
+  "properties": {
+    "schema": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,23}(?:\\.[a-z][a-z0-9_-]{0,23}){0,3}$",
+      "maxLength": 64,
+      "not": {
+        "pattern": "^core(?:\\.|$)"
+      }
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 40,
+      "minLength": 1,
+      "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e]+$"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 160,
+      "minLength": 0,
+      "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e]*$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]{0,2})(?:\\.(?:0|[1-9][0-9]{0,2})){2}$"
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_-]{0,23}(?:\\.[a-z][a-z0-9_-]{0,23}){0,3}$",
+        "maxLength": 64
+      },
+      "uniqueItems": true,
+      "maxItems": 12
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event"
+        ],
+        "properties": {
+          "event": {
+            "enum": [
+              "chat",
+              "reply",
+              "click",
+              "pat",
+              "drag",
+              "idle",
+              "hour",
+              "speak"
+            ]
+          },
+          "action": {
+            "enum": [
+              "idle",
+              "look",
+              "wave",
+              "nod",
+              "shy",
+              "guard",
+              "battle",
+              "slash",
+              "sheath",
+              "rest",
+              "pat",
+              "drag",
+              "click",
+              "turn"
+            ]
+          },
+          "emotion": {
+            "enum": [
+              "平静",
+              "开心",
+              "生气",
+              "难过",
+              "疑惑",
+              "害羞",
+              "警觉",
+              "困倦"
+            ]
+          },
+          "mood": {
+            "enum": [
+              "平静",
+              "开心",
+              "生气",
+              "难过",
+              "疑惑",
+              "害羞",
+              "警觉",
+              "困倦"
+            ]
+          },
+          "hour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "intensity": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "contains": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e]+$"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^(?=.*\\S)[^\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e]+$"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "action"
+            ]
+          },
+          {
+            "required": [
+              "emotion"
+            ]
+          },
+          {
+            "required": [
+              "message"
+            ]
+          }
+        ],
+        "dependentSchemas": {
+          "contains": {
+            "properties": {
+              "event": {
+                "enum": [
+                  "chat",
+                  "reply"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 24
+    }
+  }
+}

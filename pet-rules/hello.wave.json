@@ -1,0 +1,1 @@
+{"id":"hello.wave","name":"轻声问候","version":"1.0.0","requires":[],"description":"聊天问候时挥手，午间点击时点头。","schema":1,"rules":[{"event":"chat","contains":"你好","action":"wave","emotion":"开心","intensity":0.8,"message":"你好呀"},{"event":"click","hour":12,"action":"nod","emotion":"平静","message":"午安"}]}

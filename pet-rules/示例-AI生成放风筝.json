@@ -1,0 +1,18 @@
+{
+  "id": "demo.kite",
+  "name": "放风筝",
+  "version": "1.0.0",
+  "requires": [],
+  "description": "用户提到放风筝时，桌宠开心挥手。",
+  "schema": 1,
+  "rules": [
+    {
+      "event": "chat",
+      "contains": "放风筝",
+      "action": "wave",
+      "emotion": "开心",
+      "intensity": 1,
+      "message": "出发吧"
+    }
+  ]
+}
