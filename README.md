@@ -6,13 +6,14 @@ Offline tools for desktop character creation, motion and replay analysis. Each d
 
 | 目录 | 功能 | 在组件目录复跑 |
 | --- | --- | --- |
-| pet-rules | 默认停用的动作规则、依赖预检和单版本回退 | `python -B verify_pet_kernel.py && python -B -m unittest` |
-| triptych | 为三联图建议边界，显式标记并校验后导出 PNG | `python -B -m unittest -v` |
-| joint-motion | 计算关节角度和画布局部位移 | `python -B -m unittest -v` |
-| replay-link | 以复合执行标识和合法时间窗关联记录，遇歧义拒绝 | `python -B -m unittest -v` |
-| paired-evidence | 根据两臂前态证据和干预设计标记比较范围 | `node --test paired_evidence.test.mjs` |
-| rgba-edits | 透明图拆层与同像素绑定复用 | `python -B -m unittest -v` |
-| match-accounting | 终局分母、配对、净损失和预算核验 | `node --test accounting.test.mjs` |
+| [pet-rules](pet-rules/) | 默认停用的动作规则、依赖预检和单版本回退 | `python -B verify_pet_kernel.py && python -B -m unittest` |
+| [triptych](triptych/) | 为三联图建议边界，显式标记并校验后导出 PNG | `python -B -m unittest -v` |
+| [joint-motion](joint-motion/) | 计算关节角度和画布局部位移 | `python -B -m unittest -v` |
+| [replay-link](replay-link/) | 以复合执行标识和合法时间窗关联记录，遇歧义拒绝 | `python -B -m unittest -v` |
+| [paired-evidence](paired-evidence/) | 根据两臂前态证据和干预设计标记比较范围 | `node --test paired_evidence.test.mjs` |
+| [rgba-edits](rgba-edits/) | 透明图拆层与同像素绑定复用 | `python -B -m unittest -v` |
+| [match-accounting](match-accounting/) | 终局分母、配对、净损失和预算核验 | `node --test accounting.test.mjs` |
+| [receipt-review](receipt-review/) | 中断回执、检查点和无效果证据复核 | `python -B -m unittest -v` |
 
 ## 三联图
 
