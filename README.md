@@ -14,6 +14,7 @@ Offline tools for desktop character creation, motion and replay analysis. Each d
 | [rgba-edits](rgba-edits/) | 透明图拆层与同像素绑定复用 | `python -B -m unittest -v` |
 | [match-accounting](match-accounting/) | 终局分母、配对、净损失和预算核验 | `node --test accounting.test.mjs` |
 | [receipt-review](receipt-review/) | 中断回执、检查点和无效果证据复核 | `python -B -m unittest -v` |
+| [sample-rank-audit](sample-rank-audit/) | 样本去重、未知与零值区分、动态榜单逐步并列及帧区间核验 | `python -B -m unittest -v` |
 
 ## 三联图
 
